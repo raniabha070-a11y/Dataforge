@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="DataForge — Paste any raw data and instantly get KPI cards, charts, pivot tables and a full data explorer.">
+<title>DataForge — Instant Data Dashboards</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⬡</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ══════════════════ LANDING ══════════════════ -->
+<div id="landing">
+  <div class="grid-bg"></div>
+
+  <div class="logo">⬡ DataForge</div>
+  <h1>Paste data.<br>Get dashboard.</h1>
+  <p class="subtitle">Drop any raw data — Excel, CSV, TSV, JSON — and instantly get KPI cards, charts, pivot tables, and a full searchable data explorer.</p>
+
+  <div class="upload-zone" id="uploadZone">
+    <h3>Paste your raw data below</h3>
+    <p>Excel copy-paste · CSV · TSV · JSON · Any delimited text</p>
+
+    <textarea id="rawInput" placeholder="Paste data here...
+Example:
+Name	Month	Amount	Status
+Alice	Jan-26	45000	Booked
+Bob	Jan-26	32000	Cancelled
+Carol	Feb-26	67000	Booked
+..."></textarea>
+
+    <div class="sep-row">
+      <label>Separator:</label>
+      <button class="sep-btn active" data-sep="auto">Auto-detect</button>
+      <button class="sep-btn" data-sep="tab">Tab</button>
+      <button class="sep-btn" data-sep="comma">Comma</button>
+      <button class="sep-btn" data-sep="pipe">Pipe |</button>
+      <button class="sep-btn" data-sep="semi">Semicolon ;</button>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="processData()">⚡ Generate Dashboard</button>
+      <button class="btn btn-secondary" onclick="loadSample()">Load Sample Data</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">📁 Upload File</button>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.json" style="display:none" onchange="handleFile(event)">
+
+    <div class="format-badges" id="formatBadges">
+      <span class="badge" id="badge-rows">0 rows</span>
+      <span class="badge" id="badge-cols">0 cols</span>
+      <span class="badge" id="badge-format">No data</span>
+      <span class="badge" id="badge-nums">0 numeric cols</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ DASHBOARD ══════════════════ -->
+<div id="dashboard">
+
+  <div class="dash-header">
+    <div class="dash-title">
+      <span style="color:var(--accent);font-size:1.1rem">⬡</span>
+      DataForge
+      <span id="dashDatasetName">Dashboard</span>
+    </div>
+    <div class="dash-actions">
+      <button class="export-btn" onclick="exportCSV()">↓ Export CSV</button>
+      <button class="btn btn-secondary" style="font-size:.75rem;padding:.4rem .9rem" onclick="backToLanding()">← New Data</button>
+    </div>
+  </div>
+
+  <div class="dash-body">
+
+    <!-- Summary -->
+    <div class="summary-bar" id="summaryBar"></div>
+
+    <!-- Filters -->
+    <div class="filters-bar" id="filtersBar"></div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <!-- Charts Row 1 -->
+    <div class="charts-row" id="chartsRow1">
+      <div class="chart-card">
+        <h3 id="chart1Title">Chart 1</h3>
+        <div class="chart-wrap" style="height:240px"><canvas id="chart1" role="img" aria-label="Chart 1"></canvas></div>
+        <div class="chart-legend" id="chart1Legend"></div>
+      </div>
+      <div class="chart-card">
+        <h3 id="chart2Title">Chart 2</h3>
+        <div class="chart-wrap" style="height:240px"><canvas id="chart2" role="img" aria-label="Chart 2"></canvas></div>
+        <div class="chart-legend" id="chart2Legend"></div>
+      </div>
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div class="charts-row" id="chartsRow2" style="display:none">
+      <div class="chart-card">
+        <h3 id="chart3Title">Chart 3</h3>
+        <div class="chart-wrap" style="height:220px"><canvas id="chart3" role="img" aria-label="Chart 3"></canvas></div>
+        <div class="chart-legend" id="chart3Legend"></div>
+      </div>
+      <div class="chart-card">
+        <h3 id="chart4Title">Chart 4</h3>
+        <div class="chart-wrap" style="height:220px"><canvas id="chart4" role="img" aria-label="Chart 4"></canvas></div>
+        <div class="chart-legend" id="chart4Legend"></div>
+      </div>
+    </div>
+
+    <!-- Pivot Table -->
+    <div class="pivot-card">
+      <div class="pivot-header">
+        <h3>Pivot Table</h3>
+        <div class="pivot-controls">
+          <label>Rows:</label>
+          <select id="pivotRow" onchange="buildPivot()"></select>
+          <label>Values:</label>
+          <select id="pivotVal" onchange="buildPivot()"></select>
+          <label>Func:</label>
+          <select id="pivotFunc" onchange="buildPivot()">
+            <option value="sum">Sum</option>
+            <option value="count">Count</option>
+            <option value="avg">Average</option>
+            <option value="max">Max</option>
+            <option value="min">Min</option>
+          </select>
+        </div>
+      </div>
+      <div class="tbl-scroll" id="pivotContainer"></div>
+    </div>
+
+    <!-- Detail Table -->
+    <div class="detail-card">
+      <div class="detail-header">
+        <h3>Data Explorer</h3>
+        <div class="detail-controls">
+          <input class="filter-search" id="tableSearch" placeholder="Search all columns..." oninput="renderDetailTable()">
+          <select class="filter-select" id="pageSizeSelect" onchange="renderDetailTable()" style="min-width:90px">
+            <option value="25">25 rows</option>
+            <option value="50">50 rows</option>
+            <option value="100">100 rows</option>
+            <option value="999999">All</option>
+          </select>
+          <button class="export-btn" onclick="exportCSV()" style="font-size:.72rem;padding:.3rem .75rem">↓ CSV</button>
+        </div>
+      </div>
+      <div class="tbl-container">
+        <table class="detail" id="detailTable"></table>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- CDN first, then our app -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
